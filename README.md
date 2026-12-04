@@ -2,10 +2,12 @@
 
 Mercados de predicción binarios dentro de grupos de Telegram, en español, sobre Solana.
 
-> **Estado:** Día 1 completado — el ciclo pm-AMM se ejecutó en devnet con un mercado
-> real, 3 trades, resolución y cobro. El bot todavía no existe. Todo lo de este repo
-> se construyó durante el hackathon *Perps and Prediction Markets* de Solana Foundation
-> (diciembre 2026).
+> **Estado:** Día 1 completado — ciclo pm-AMM real en devnet (crear, operar, resolver,
+> cobrar). Día 2 completado — bot con `/crear`, tarjeta, compras SÍ/NO y PnL; probado
+> de punta a punta con una API de Telegram falsa y transacciones reales. Falta la
+> resolución automática y la prueba con token real.
+> Todo lo de este repo se construyó durante el hackathon *Perps and Prediction Markets*
+> de Solana Foundation (diciembre 2026).
 
 ## Resultado del Día 1 (devnet)
 
@@ -15,6 +17,15 @@ Mercados de predicción binarios dentro de grupos de Telegram, en español, sobr
 - 7 transacciones, todas `ok`, con un costo de red de 0,000005 SOL cada una.
 - Comisión generada: 0,150310 qUSDC; 50% creador / 50% DAO.
 - Detalle, firmas y tiempos: [`docs/pm-amm-spike.md`](docs/pm-amm-spike.md).
+
+## Resultado del Día 2 (bot, devnet)
+
+- Bot con `/crear` guiado, tarjeta de probabilidad y botones SÍ/NO de 1, 5 y 10 qUSDC.
+- Compra real desde un botón, con wallet custodial cifrada y actualización de la tarjeta.
+- Prueba end-to-end con API de Telegram falsa + pm-AMM real: mercado
+  [`GSZC…8Apo`](https://solscan.io/account/GSZC722C3YTe95DDatRtsvE5RS3D3i2uSmfLJRKu8Apo?cluster=devnet)
+  y compra de 1 qUSDC → 1,928894 YES.
+- Detalle y errores corregidos: [`docs/day-2-bot.md`](docs/day-2-bot.md).
 
 ## Qué es
 
@@ -40,9 +51,28 @@ El pm-AMM de Paradigm está diseñado para tokens de resultado (pagan 1 o 0). A 
 
 - TypeScript + Node.js (CommonJS para evitar el bug de `BN` del SDK).
 - grammY para el bot de Telegram.
-- SQLite para usuarios, mercados, trades y posiciones.
+- SQLite nativo de Node (`node:sqlite`) para usuarios, mercados, trades y claims.
 - `@pm-amm/sdk` + `@solana/web3.js` para toda la parte on-chain.
 - Sin Rust, sin programa propio, sin web app en el MVP.
+
+## Bot de Telegram
+
+```bash
+cd bot
+npm install
+npm run build
+npm run selftest     # wallet + mercado + compra, sin Telegram
+npm start            # requiere TELEGRAM_BOT_TOKEN en ../.env
+```
+
+El bot usa wallets custodiales de devnet, cifradas con AES-256-GCM. Cada usuario
+nuevo recibe 0.02 SOL y 100 qUSDC de prueba. El flujo completo, la configuración
+de @BotFather (privacy mode) y los límites están en
+[`bot/README.md`](bot/README.md).
+
+Comandos: `/crear`, `/mercados`, `/posiciones`, `/ranking`, `/saldo`, `/ayuda`.
+La tarjeta tiene botones SÍ/NO de 1, 5 y 10 qUSDC y se actualiza después de cada
+trade con la probabilidad real del pm-AMM.
 
 ## Cómo correr el spike (devnet)
 
@@ -66,7 +96,7 @@ y la nota sobre tracción en devnet en
 
 ## Seguridad
 
-- **Solo devnet.** El dinero de prueba (mUSDC) no tiene valor real.
+- **Solo devnet.** El dinero de prueba (qUSDC) no tiene valor real.
 - Las claves privadas viven fuera del repo (`~/.config/quiniela/`) o cifradas en la base de datos con `WALLET_MASTER_KEY`.
 - `.env`, wallets y estado local están en `.gitignore`. Nunca se commitea una clave.
 - La wallet custodial implica que el servidor puede firmar por los usuarios. En mainnet esto exigiría auditoría, cifrado KMS, límites y un plan de migración a autocustodia.
