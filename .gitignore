@@ -1,0 +1,31 @@
+# dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# builds
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# env & secrets — NEVER commit
+.env
+.env.*
+!.env.example
+devnet-wallet.json
+**/devnet-wallet.json
+.keys/
+*.key
+*.pem
+
+# local state
+spike/.state.json
+data/
+*.db
+*.db-journal
+*.sqlite
+
+# logs & OS
+*.log
+.DS_Store
