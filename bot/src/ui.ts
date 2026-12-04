@@ -184,7 +184,7 @@ export function renderPositions(positions: PositionView[], chatId: string): stri
       `  ${fmt(p.yesQty)} SÍ · ${fmt(p.noQty)} NO · ${result}`,
       `  invertido ${fmt(p.netInvested)} qUSDC · valor ${fmt(p.value)} · PnL ${
         p.pnl >= 0 ? "+" : ""
-      }${fmt(p.pnl)} qUSDC`,
+      }${fmt(p.pnl, 4)} qUSDC`,
       "",
     );
   }

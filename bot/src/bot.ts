@@ -97,7 +97,7 @@ export function createBot(store: Store, service: MarketService, token = requireB
     if (!ctx.callbackQuery) return;
     try {
       await ctx.api.answerCallbackQuery(ctx.callbackQuery.id, {
-        text,
+        text: text ? text.slice(0, 190) : undefined,
         show_alert: alert,
       });
     } catch {
