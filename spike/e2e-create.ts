@@ -135,6 +135,7 @@ async function main() {
     builder,
     collateralMint,
     PROTOCOL_DAO,
+    true, // the DAO address is off-curve
   );
   console.log(`DAO fee ATA ${daoAta.address.toBase58()}`);
 

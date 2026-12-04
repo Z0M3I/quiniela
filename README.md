@@ -2,9 +2,19 @@
 
 Mercados de predicción binarios dentro de grupos de Telegram, en español, sobre Solana.
 
-> **Estado:** Día 1 — harness del pm-AMM escrito y compilando. El ciclo on-chain está
-> bloqueado hasta fondear la wallet con SOL de devnet. El bot todavía no existe.
-> Todo lo de este repo se construyó durante el hackathon *Perps and Prediction Markets* de Solana Foundation (diciembre 2026).
+> **Estado:** Día 1 completado — el ciclo pm-AMM se ejecutó en devnet con un mercado
+> real, 3 trades, resolución y cobro. El bot todavía no existe. Todo lo de este repo
+> se construyó durante el hackathon *Perps and Prediction Markets* de Solana Foundation
+> (diciembre 2026).
+
+## Resultado del Día 1 (devnet)
+
+- Mercado: [`7zAKnNs6…QPgk`](https://solscan.io/account/7zAKnNs6sAwTqwFB27cenARjBxPsLLrLkxumDBSpQPgk?cluster=devnet)
+- 3 trades reales contra el pm-AMM: comprar SÍ, comprar NO y vender SÍ.
+- Resuelto YES; el trader cobró 8,509619 qUSDC por sus tokens ganadores.
+- 7 transacciones, todas `ok`, con un costo de red de 0,000005 SOL cada una.
+- Comisión generada: 0,150310 qUSDC; 50% creador / 50% DAO.
+- Detalle, firmas y tiempos: [`docs/pm-amm-spike.md`](docs/pm-amm-spike.md).
 
 ## Qué es
 
@@ -43,6 +53,7 @@ export WALLET="$HOME/.config/quiniela/devnet-wallet.json"
 npx tsc                          # compila el spike tipado
 node dist/e2e-create.js          # crea qUSDC + mercado de 5 min y opera SÍ/NO
 node dist/e2e-resolve.js         # espera el cierre, resuelve y cobra
+node report.cjs                  # firmas, tiempos, fees y saldos
 ```
 
 `quickstart.cjs` es el ejemplo oficial de pm-AMM. Se puede correr si el faucet de

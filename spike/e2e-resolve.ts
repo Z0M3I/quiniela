@@ -33,6 +33,14 @@ function load(file: string): Keypair {
   return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(file, "utf8"))));
 }
 
+async function tokenUi(conn: Connection, ata: PublicKey): Promise<string> {
+  try {
+    return (await conn.getTokenAccountBalance(ata)).value.uiAmountString ?? "0";
+  } catch {
+    return "0 (cuenta cerrada)";
+  }
+}
+
 async function main() {
   if (!fs.existsSync(STATE_FILE)) {
     throw new Error(`missing ${STATE_FILE}; run e2e-create.js first`);
@@ -69,8 +77,8 @@ async function main() {
 
   const yesAta = getAssociatedTokenAddressSync(client.yesMint(market), trader.publicKey);
   const noAta = getAssociatedTokenAddressSync(client.noMint(market), trader.publicKey);
-  const yesBefore = Number((await conn.getTokenAccountBalance(yesAta)).value.uiAmount);
-  const noBefore = Number((await conn.getTokenAccountBalance(noAta)).value.uiAmount);
+  const yesBefore = await tokenUi(conn, yesAta);
+  const noBefore = await tokenUi(conn, noAta);
   console.log(`trader before claim: ${yesBefore} YES / ${noBefore} NO`);
 
   const resolveSig = await client.send.resolveMarket(market, "yes");
@@ -89,23 +97,24 @@ async function main() {
     console.log(`LP residual claim skipped: ${(e as Error).message.split("\n")[0]}`);
   }
 
-  m = (await client.fetchMarket(market))!;
-  s = marketState(m);
-  console.log(`\nfinal: resolved=${s.resolved} winner=${s.winner}`);
-  console.log(`trader YES after claim: ${(await conn.getTokenAccountBalance(yesAta)).value.uiAmount}`);
-
-  const builderAta = getAssociatedTokenAddressSync(collateralMint, builder.publicKey);
-  const traderAta = getAssociatedTokenAddressSync(collateralMint, trader.publicKey);
-  console.log(`builder qUSDC: ${(await conn.getTokenAccountBalance(builderAta)).value.uiAmountString}`);
-  console.log(`trader  qUSDC: ${(await conn.getTokenAccountBalance(traderAta)).value.uiAmountString}`);
-  console.log(`builder SOL:   ${((await conn.getBalance(builder.publicKey)) / LAMPORTS_PER_SOL).toFixed(4)}`);
-
+  // Save the proof before any read-only formatting can fail.
   state.resolveSig = resolveSig;
   state.claimSig = claimSig;
   state.lpSig = lpSig;
   state.resolvedAt = new Date().toISOString();
   fs.writeFileSync(STATE_FILE, JSON.stringify(state, null, 2));
-  console.log(`\nstate updated: ${STATE_FILE}`);
+  console.log(`state updated: ${STATE_FILE}`);
+
+  m = (await client.fetchMarket(market))!;
+  s = marketState(m);
+  console.log(`\nfinal: resolved=${s.resolved} winner=${s.winner}`);
+  console.log(`trader YES after claim: ${await tokenUi(conn, yesAta)}`);
+
+  const builderAta = getAssociatedTokenAddressSync(collateralMint, builder.publicKey);
+  const traderAta = getAssociatedTokenAddressSync(collateralMint, trader.publicKey);
+  console.log(`builder qUSDC: ${await tokenUi(conn, builderAta)}`);
+  console.log(`trader  qUSDC: ${await tokenUi(conn, traderAta)}`);
+  console.log(`builder SOL:   ${((await conn.getBalance(builder.publicKey)) / LAMPORTS_PER_SOL).toFixed(4)}`);
 }
 
 main().catch((e) => {
