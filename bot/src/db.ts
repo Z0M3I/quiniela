@@ -353,6 +353,16 @@ export class Store {
       .all(userId, chatId) as unknown as Array<TradeRow & { question: string }>;
   }
 
+  marketTraders(marketRowId: number): UserRow[] {
+    return this.db
+      .prepare(
+        `SELECT DISTINCT u.*
+         FROM users u JOIN trades t ON t.user_id = u.id
+         WHERE t.market_row_id = ?`,
+      )
+      .all(marketRowId) as unknown as UserRow[];
+  }
+
   usersInChat(chatId: string): UserRow[] {
     return this.db
       .prepare(

@@ -13,7 +13,9 @@ con el pm-AMM real de Solana devnet.
 - `/saldo`, `/mercados`, `/posiciones` (PnL), `/ranking` (por volumen), `/ayuda`.
 - Prueba end-to-end con API de Telegram falsa (`npm run e2e:telegram`): crea un
   mercado real y compra desde un botón sin necesitar token.
-- Resolución y pago automático: siguiente tarea.
+- Resolución y pago automático: `/resolver` (solo creador), `resolveMarket` y
+  `claimWinnings` para cada ganador. Probado en devnet con el mercado #3.
+- Próximo: prueba con token real y usuarios.
 
 ## Requisitos
 

@@ -232,6 +232,7 @@ export function renderHelp(): string {
     "/mercados — ver mercados del grupo",
     "/posiciones — tus posiciones y PnL",
     "/ranking — ranking del grupo por volumen",
+    "/resolver — resolver un mercado cerrado (solo creador)",
     "/saldo — tu saldo de prueba",
     "/cancelar — cancelar la creación en curso",
     "",

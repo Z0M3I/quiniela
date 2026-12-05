@@ -9,6 +9,7 @@
     "start": "node dist/index.js",
     "selftest": "node dist/selftest.js",
     "e2e:telegram": "node dist/e2e-telegram.js",
+    "e2e:resolution": "node dist/e2e-resolution.js",
     "init-env": "node dist/scripts/init-env.js"
   },
   "dependencies": {

@@ -161,6 +161,40 @@ export function createBot(store: Store, service: MarketService, token = requireB
     );
   }
 
+  async function finishResolution(rowId: number, side: "yes" | "no") {
+    const row = store.getMarketById(rowId);
+    if (!row) return;
+
+    let settle: { winners: number; totalPaid: number; failures: number } | null = null;
+    try {
+      settle = await service.settleWinners(row, side);
+    } catch (error) {
+      console.error(`settlement failed for market ${rowId}:`, errText(error));
+    }
+
+    await editCardById(rowId);
+
+    const text = [
+      `🏁 <b>Mercado #${row.id} resuelto ${side === "yes" ? "SÍ" : "NO"}</b>`,
+      escapeHtml(row.question),
+      "",
+      `Ganadores pagados: <b>${settle?.winners ?? 0}</b> · <b>${fmt(
+        settle?.totalPaid ?? 0,
+      )} qUSDC</b>`,
+      settle?.failures
+        ? `⚠️ ${settle.failures} cobros pendientes; se pueden reintentar.`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    try {
+      await bot.api.sendMessage(row.chat_id, text, HTML);
+    } catch (error) {
+      console.error(`resolution announcement failed for market ${rowId}:`, errText(error));
+    }
+  }
+
   async function sendCard(ctx: Context, row: MarketRow) {
     const view = await service.getView(row);
     const { text, keyboard } = renderCard(view);
@@ -487,10 +521,42 @@ export function createBot(store: Store, service: MarketService, token = requireB
   });
 
   bot.command("resolver", async (ctx) => {
-    await reply(
-      ctx,
-      "La resolución con pago automático llega en la siguiente tarea. Por ahora el mercado se cierra y queda pendiente.",
-    );
+    try {
+      const input = userInput(ctx);
+      const user = store.getUserByTelegramId(input.telegramId);
+      if (!user) {
+        await reply(
+          ctx,
+          "Todavía no tienes cuenta. Compra en un mercado o usa /start en privado.",
+        );
+        return;
+      }
+      const now = Math.floor(Date.now() / 1000);
+      const rows = store
+        .listMarketsByChat(chatIdOf(ctx))
+        .filter((m) => m.creator_user_id === user.id && !m.resolved && m.end_ts <= now);
+
+      if (rows.length === 0) {
+        await reply(ctx, "No tienes mercados cerrados pendientes de resolver.");
+        return;
+      }
+
+      const keyboard: Keyboard = rows
+        .slice(0, 12)
+        .map((m) => [
+          {
+            text: `#${m.id} ${m.question.slice(0, 30)}`,
+            callback_data: `q:res:${m.id}`,
+          },
+        ]);
+      await reply(
+        ctx,
+        "<b>Mercados cerrados</b>\nElige el que quieres resolver. Solo el creador puede hacerlo.",
+        keyboard,
+      );
+    } catch (error) {
+      await reply(ctx, `⚠️ ${escapeHtml(errText(error))}`);
+    }
   });
 
   // ---- wizard text -------------------------------------------------------
@@ -548,6 +614,78 @@ export function createBot(store: Store, service: MarketService, token = requireB
         return;
       }
 
+      if (data.startsWith("q:res:")) {
+        if (data === "q:res:cancel") {
+          await editCallbackMessage(ctx, "❌ Resolución cancelada.");
+          await answer(ctx, "Cancelado");
+          return;
+        }
+
+        const parts = data.split(":");
+        const rowId = Number(parts[2]);
+        const side = parts[3];
+        const row = store.getMarketById(rowId);
+        const input = userInput(ctx);
+        const user = store.getUserByTelegramId(input.telegramId);
+
+        if (!row) {
+          await answer(ctx, "Mercado no encontrado.", true);
+          return;
+        }
+        if (!user || row.creator_user_id !== user.id) {
+          await answer(ctx, "Solo el creador puede resolver este mercado.", true);
+          return;
+        }
+        if (row.resolved) {
+          await answer(ctx, "Este mercado ya está resuelto.", true);
+          return;
+        }
+        if (row.end_ts > Math.floor(Date.now() / 1000)) {
+          await answer(ctx, "El mercado todavía no cerró.", true);
+          return;
+        }
+
+        if (side !== "yes" && side !== "no") {
+          await editCallbackMessage(
+            ctx,
+            [
+              `<b>Resolver mercado #${row.id}</b>`,
+              escapeHtml(row.question),
+              "",
+              `Cierra: ${formatDate(row.end_ts)} (${config.timezoneLabel})`,
+              `Regla: ${escapeHtml(row.rule)}`,
+              "",
+              "¿Ganó SÍ o NO? Esta acción paga a los ganadores y no se puede deshacer.",
+            ].join("\n"),
+            [
+              [
+                { text: "✅ Resolver SÍ", callback_data: `q:res:${row.id}:yes` },
+                { text: "✅ Resolver NO", callback_data: `q:res:${row.id}:no` },
+              ],
+              [{ text: "❌ Cancelar", callback_data: "q:res:cancel" }],
+            ],
+          );
+          await answer(ctx);
+          return;
+        }
+
+        try {
+          const { sig } = await service.resolve(row, side, user);
+          console.log(
+            `market ${row.id} resolved ${side} · https://solscan.io/tx/${sig}?cluster=devnet`,
+          );
+          await editCallbackMessage(
+            ctx,
+            `✅ Mercado #${row.id} resuelto ${side === "yes" ? "SÍ" : "NO"}.\nPagando ganadores…`,
+          );
+          await answer(ctx, "Resuelto. Pagando ganadores…");
+          void finishResolution(row.id, side);
+        } catch (error) {
+          await answer(ctx, errText(error), true);
+        }
+        return;
+      }
+
       if (data.startsWith("q:buy:")) {
         await buyFromCallback(ctx, data);
         return;
@@ -597,6 +735,7 @@ export async function setBotCommands(bot: Bot): Promise<void> {
     { command: "mercados", description: "Ver mercados del grupo" },
     { command: "posiciones", description: "Tus posiciones y PnL" },
     { command: "ranking", description: "Ranking del grupo" },
+    { command: "resolver", description: "Resolver un mercado cerrado" },
     { command: "saldo", description: "Tu saldo de prueba" },
     { command: "ayuda", description: "Comandos y ayuda" },
   ]);

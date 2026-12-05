@@ -55,6 +55,17 @@ export interface BuyResult {
   priceAfter: number;
 }
 
+export interface ResolveResult {
+  sig: string;
+  side: "yes" | "no";
+}
+
+export interface SettleResult {
+  winners: number;
+  totalPaid: number;
+  failures: number;
+}
+
 export interface PositionView {
   row: MarketRow;
   state: MarketState;
@@ -306,6 +317,74 @@ export class MarketService {
         priceAfter,
       };
     });
+  }
+
+  async resolve(
+    row: MarketRow,
+    side: "yes" | "no",
+    resolver: UserRow,
+  ): Promise<ResolveResult> {
+    if (row.creator_user_id !== resolver.id) {
+      throw new Error("Solo el creador del mercado puede resolverlo.");
+    }
+    if (row.resolved) throw new Error("Este mercado ya está resuelto.");
+
+    const market = new PublicKey(row.market_pda);
+    const account = await builderClient().fetchMarket(market);
+    if (!account) throw new Error("Mercado no encontrado on-chain.");
+    if (account.resolved) {
+      this.store.markResolved(row.id, account.winningSide);
+      throw new Error("Este mercado ya fue resuelto on-chain.");
+    }
+    if (account.endTs.toNumber() > Math.floor(Date.now() / 1000)) {
+      throw new Error("El mercado todavía no cerró.");
+    }
+
+    const sig = await withBuilderLock(() => builderClient().send.resolveMarket(market, side));
+    this.store.markResolved(row.id, side === "yes" ? 1 : 2);
+    return { sig, side };
+  }
+
+  async settleWinners(row: MarketRow, side: "yes" | "no"): Promise<SettleResult> {
+    const market = new PublicKey(row.market_pda);
+    const traders = this.store.marketTraders(row.id);
+    const builder = loadBuilder();
+    let winners = 0;
+    let totalPaid = 0;
+    let failures = 0;
+
+    for (const user of traders) {
+      try {
+        const keypair = decryptWallet(user, this.masterKey);
+        const client = clientFor(keypair);
+        const mint = side === "yes" ? client.yesMint(market) : client.noMint(market);
+        const amount = await getTokenAmountRaw(keypair.publicKey, mint);
+        if (amount <= 0n) continue;
+
+        const sol = await getSol(keypair.publicKey);
+        if (sol < 0.003) {
+          await sendSol(builder, keypair.publicKey, 0.005);
+        }
+
+        const sig = await client.send.claimWinnings(market);
+        this.store.recordClaim({
+          marketRowId: row.id,
+          userId: user.id,
+          amount: Number(amount),
+          sig,
+        });
+        winners += 1;
+        totalPaid += Number(amount) / 1e6;
+      } catch (error) {
+        failures += 1;
+        console.error(
+          `claim failed for user ${user.id} on market ${row.id}:`,
+          error instanceof Error ? error.message : error,
+        );
+      }
+    }
+
+    return { winners, totalPaid, failures };
   }
 
   async positions(user: UserRow, chatId: string): Promise<PositionView[]> {

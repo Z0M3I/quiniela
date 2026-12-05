@@ -2,10 +2,11 @@
 
 Mercados de predicción binarios dentro de grupos de Telegram, en español, sobre Solana.
 
-> **Estado:** Día 1 completado — ciclo pm-AMM real en devnet (crear, operar, resolver,
-> cobrar). Día 2 completado — bot con `/crear`, tarjeta, compras SÍ/NO y PnL; probado
-> de punta a punta con una API de Telegram falsa y transacciones reales. Falta la
-> resolución automática y la prueba con token real.
+**Bot en devnet:** [@Quiniela_Sol_Bot](https://t.me/Quiniela_Sol_Bot) (privacy mode desactivado).
+
+> **Estado:** Días 1–3 completados — ciclo pm-AMM real, bot con `/crear` + tarjeta +
+> compras, y resolución con pago automático. Probado de punta a punta en devnet con
+> una API de Telegram falsa. Falta la prueba con token real, hosting y usuarios.
 > Todo lo de este repo se construyó durante el hackathon *Perps and Prediction Markets*
 > de Solana Foundation (diciembre 2026).
 
@@ -26,6 +27,16 @@ Mercados de predicción binarios dentro de grupos de Telegram, en español, sobr
   [`GSZC…8Apo`](https://solscan.io/account/GSZC722C3YTe95DDatRtsvE5RS3D3i2uSmfLJRKu8Apo?cluster=devnet)
   y compra de 1 qUSDC → 1,928894 YES.
 - Detalle y errores corregidos: [`docs/day-2-bot.md`](docs/day-2-bot.md).
+
+## Resultado del Día 3 (resolución, devnet)
+
+- `/resolver` para el creador, con confirmación SÍ/NO y `resolveMarket` on-chain.
+- Pago automático a cada ganador con `claimWinnings`; el mercado #3 pagó
+  1,928894 qUSDC por 1,928894 YES.
+- Tarjeta actualizada a “Resuelto: SÍ” y aviso en el grupo.
+- Firma de resolución: [`3MVA…ma4`](https://solscan.io/tx/3MVAv1hJQFzxfnKDBYdikKCMjDdQmd6CBo3Bqg2DNdGThvVBAoHzSG88KoFYsdTx9caUSuRn3Bqm3x6bK4dCAma4?cluster=devnet)
+- Firma de pago: [`5etJ…5aG`](https://solscan.io/tx/5etJJjGUZfLidn5s8GWjz9x5aCQuvpogsKGmBiYWUebf1bEo6U3ti6giXS58NsCEk9zmHugysjz5wsYWU1AEt5aG?cluster=devnet)
+- Detalle y modelo de confianza: [`docs/day-3-resolution.md`](docs/day-3-resolution.md).
 
 ## Qué es
 
