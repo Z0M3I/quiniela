@@ -298,6 +298,13 @@ export function createBot(store: Store, service: MarketService, token = requireB
 
     if (wizard.step === "rule") {
       const rule = text.replace(/\s+/g, " ").trim();
+      if (/^(omitir|-)$/i.test(rule)) {
+        await reply(
+          ctx,
+          "La regla es obligatoria: no puedes omitirla. Escribe una regla verificable, por ejemplo: <i>Gana el equipo local en los 90 minutos reglamentarios.</i>",
+        );
+        return true;
+      }
       if (rule.length < 5 || rule.length > 300) {
         await reply(ctx, "La regla debe tener entre 5 y 300 caracteres. Vuelve a enviarla.");
         return true;
@@ -306,7 +313,7 @@ export function createBot(store: Store, service: MarketService, token = requireB
       wizard.step = "source";
       await reply(
         ctx,
-        "<b>Paso 4/4</b> Envía una URL de fuente para verificar el resultado, o escribe <code>omitir</code>.",
+        "<b>Paso 4/4</b> Envía una URL de fuente para verificar el resultado, o escribe <code>omitir</code>. La fuente es opcional.",
       );
       return true;
     }
@@ -534,24 +541,24 @@ export function createBot(store: Store, service: MarketService, token = requireB
       const now = Math.floor(Date.now() / 1000);
       const rows = store
         .listMarketsByChat(chatIdOf(ctx))
-        .filter((m) => m.creator_user_id === user.id && !m.resolved && m.end_ts <= now);
+        .filter((m) => m.creator_user_id === user.id && !m.resolved);
 
       if (rows.length === 0) {
-        await reply(ctx, "No tienes mercados cerrados pendientes de resolver.");
+        await reply(ctx, "No tienes mercados pendientes de resolver.");
         return;
       }
 
-      const keyboard: Keyboard = rows
-        .slice(0, 12)
-        .map((m) => [
-          {
-            text: `#${m.id} ${m.question.slice(0, 30)}`,
-            callback_data: `q:res:${m.id}`,
-          },
-        ]);
+      const keyboard: Keyboard = rows.slice(0, 12).map((m) => [
+        {
+          text: `#${m.id} ${m.question.slice(0, 24)} · ${
+            m.end_ts <= now ? "cerrado" : `cierra en ${timeLeft(m.end_ts)}`
+          }`,
+          callback_data: `q:res:${m.id}`,
+        },
+      ]);
       await reply(
         ctx,
-        "<b>Mercados cerrados</b>\nElige el que quieres resolver. Solo el creador puede hacerlo.",
+        "<b>Tus mercados</b>\nElige uno para resolverlo. Si todavía no cerró, el bot te avisará. Solo el creador puede hacerlo.",
         keyboard,
       );
     } catch (error) {
@@ -592,7 +599,7 @@ export function createBot(store: Store, service: MarketService, token = requireB
           [
             `Duración: <b>${formatDuration(secs)}</b>`,
             "",
-            "<b>Paso 3/4</b> Escribe la regla de resolución.",
+            "<b>Paso 3/4</b> Escribe la regla de resolución (obligatoria).",
             "Debe ser verificable por cualquiera. Ej: <i>Gana Bolivia en los 90 minutos reglamentarios según ESPN.</i>",
             "Máximo 300 caracteres.",
           ].join("\n"),
@@ -641,7 +648,7 @@ export function createBot(store: Store, service: MarketService, token = requireB
           return;
         }
         if (row.end_ts > Math.floor(Date.now() / 1000)) {
-          await answer(ctx, "El mercado todavía no cerró.", true);
+          await answer(ctx, `El mercado todavía no cerró: faltan ${timeLeft(row.end_ts)}.`, true);
           return;
         }
 

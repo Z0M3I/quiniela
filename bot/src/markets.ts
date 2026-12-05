@@ -174,6 +174,12 @@ export class MarketService {
 
   async createMarket(input: CreateMarketInput): Promise<{ row: MarketRow; signature: string }> {
     const question = validateQuestion(input.question);
+    const rule = input.rule.replace(/\s+/g, " ").trim();
+    if (rule.length < 5 || rule.length > 300 || /^(omitir|-)$/i.test(rule)) {
+      throw new Error(
+        "La regla de resolución es obligatoria y debe tener entre 5 y 300 caracteres.",
+      );
+    }
     if (input.durationSecs < 300) {
       throw new Error("La duración mínima del pm-AMM es 300 segundos.");
     }
@@ -201,7 +207,7 @@ export class MarketService {
       chatId: input.chatId,
       creatorUserId: creator.user.id,
       question,
-      rule: input.rule.trim(),
+      rule,
       sourceUrl: input.sourceUrl,
       durationSecs: input.durationSecs,
       startTs: account.startTs.toNumber(),
